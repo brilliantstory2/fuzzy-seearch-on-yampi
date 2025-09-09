@@ -1,0 +1,817 @@
+<!-- Fuse para fuzzy search -->
+<script src="https://cdn.jsdelivr.net/npm/fuse.js@6.6.2"></script>
+
+<script>
+    (function () {
+        if (window.__observeSearchInputAttached) return;
+        window.__observeSearchInputAttached = true;
+        // =============================
+        // CONFIGURAÇÕES BÁSICAS
+        // =============================
+        var searchInputSelector = 'input[name="product-name"]';
+        var searchButtonSelector = 'button.search-btn';
+
+        // Slugs de categorias (revise os que estão "intencionalmente errados" na sua loja)
+        var category_names = ['nike', 'adidas', 'asics', 'vans', 'mizuno', 'new balance', 'lacoste', 'vert', 'prada', 'prada', 'linha ultra premium', 'numeração especial']
+
+
+        var categories = {
+            'nike': '/nlke?sort_by=best_sellers',
+            'adidas': '/adidas?sort_by=best_sellers',
+            'asics': '/aslcs',
+            'vans': '/v4ns?sort_by=best_sellers',
+            'mizuno': '/mizuno',
+            'new balance': '/new-balance?sort_by=best_sellers',
+            'lacoste': '/new-balance?sort_by=best_sellers', // confirme esse slug
+            'vert': '/vert?sort_by=best_sellers',
+            'prada': '/prada?sort_by=best_sellers',
+            'linha ultra premium': '/ultra-premium?sort_by=best_sellers',
+            'numeração especial': '/numeracao-especial?sort_by=best_sellers'
+        };
+
+        // =============================
+        // ALIASES / SINÔNIMOS / ERROS COMUNS
+        // =============================
+
+        // Aliases de marcas/categorias (erros comuns -> forma correta)
+        var categoryAliases = {
+            // NIKE
+            'nik': 'nike', 'nkie': 'nike', 'niqe': 'nike', 'nake': 'nike',
+            'naike': 'nike', 'niky': 'nike', 'nkiee': 'nike', 'nkiey': 'nike',
+            // ADIDAS
+            'adids': 'adidas', 'addas': 'adidas', 'adudas': 'adidas', 'adidaz': 'adidas',
+            'adidass': 'adidas', 'adidasz': 'adidas',
+            // VANS
+            'vanns': 'vans', 'vams': 'vans', 'vãs': 'vans', 'vanss': 'vans', 'vaans': 'vans',
+            // ASICS
+            'asiks': 'asics', 'azics': 'asics', 'asic': 'asics', 'asicc': 'asics',
+            // MIZUNO
+            'mizunu': 'mizuno', 'mizuno': 'mizuno', 'mizuno': 'mizuno',
+            // NEW BALANCE
+            'newbalance': 'new balance', 'nwbalance': 'new balance', 'nb': 'new balance',
+            // LACOSTE
+            'lacosse': 'lacoste', 'lacost': 'lacoste', 'lac0ste': 'lacoste', 'lacoste': 'lacoste',
+            'lacooste': 'lacoste', 'lacosteé': 'lacoste',
+            // VERT
+            'vertt': 'vert', 'verti': 'vert', 'vertz': 'vert',
+            // PRADA
+            'pradaa': 'prada', 'pradaa': 'prada',
+            // GENÉRICOS
+            'ultra premium': 'linha ultra premium', 'ultra-premium': 'linha ultra premium',
+            'numeracao especial': 'numeração especial'
+        };
+
+        // Aliases de linhas/modelos e termos comerciais (produto/coleção)
+        var productAliases = {
+            // Jordan / Air Jordan
+            'jordan': 'air jordan', 'aj1': 'air jordan 1', 'airjordan': 'air jordan',
+            'jordam': 'jordan', 'jrdn': 'jordan', 'airj': 'air jordan',
+            // Air Force
+            'af1': 'air force 1', 'airforce': 'air force', 'airforse': 'air force', 'er force': 'air force',
+            'force': 'air force',
+            // Dunk
+            'dunc': 'dunk', 'dunck': 'dunk', 'dnk': 'dunk',
+            // Old Skool
+            'oldskul': 'oldskool', 'oldskool': 'oldskool', 'old skul': 'oldskool',
+            'old skool': 'oldskool', 'oldschool': 'oldskool', 'old scool': 'oldskool',
+            // Superstar
+            'super star': 'superstar', 'suprstar': 'superstar',
+            // Samba / Fórum / Campus
+            'sambaa': 'samba', 'foruns': 'fórum', 'forum': 'fórum', 'forúm': 'fórum',
+            // Vomero
+            'vommero': 'vomero', 'vomera': 'vomero',
+            // NMD
+            'nmdr1': 'nmd r1', 'nmd r1v2': 'nmd r1 v2', 'nm r1': 'nmd r1',
+            // Air Max (geral + TN + 270 + React)
+            'airmax': 'air max', 'air max270': 'air max 270', 'airmax270': 'air max 270',
+            'air max react': 'air max 270 react', 'tn': 'air max tn',
+            // 9060 (NB)
+            'nb9060': '9060',
+            // Wave (Mizuno)
+            'waverider': 'wave rider', 'wave rieder': 'wave rider',
+            'wavecreation': 'wave creation', 'wave creat': 'wave creation',
+            // Travis Scott packs
+            'travisscott': 'travis scott', 'travis scot': 'travis scott',
+            'jack': 'jumpman jack',
+            // Utility / LV8
+            'lv8': 'lv8 utility', 'lv 8': 'lv8 utility', 'utility': 'lv8 utility',
+            // Just Do It
+            'jdi': 'just do it', 'justdid': 'just do it', 'just did it': 'just do it',
+            // Trophy Room
+            'trophyroom': 'trophy room', 'trofy room': 'trophy room',
+            // Military / Pure Money / Black Cat / Bred
+            'military': 'military black', 'puremoney': 'pure money',
+            'blackcat': 'black cat', 'bred': 'bred',
+            // Panda / Reverse Panda
+            'panda': 'panda', 'reversepanda': 'reverse panda'
+        };
+
+        // Aliases de CORES/estilos (pt/en/erros)
+        var colorAliases = {
+            'all black': 'todo preto', 'black': 'preto', 'bk': 'preto', 'preta': 'preto',
+            'all white': 'todo branco', 'white': 'branco', 'whi': 'branco',
+            'offwhite': 'off white', 'off-white': 'off white', 'branco off': 'off white',
+            'anthracite': 'chumbo', 'antracite': 'chumbo',
+            'rose': 'rosê', 'rosa': 'rosê', 'rosé': 'rosê', 'rosee': 'rosê',
+            'lilas': 'lilás', 'roxo': 'lilás', 'violeta': 'lilás',
+            'gray': 'cinza', 'grey': 'cinza', 'grai': 'cinza',
+            'graphite': 'grafite', 'grafhite': 'grafite', 'grafit': 'grafite',
+            'nude': 'nude',
+            'brown': 'marrom', 'cafe': 'café', 'caramel': 'caramelo',
+            'gold': 'dourado', 'golden': 'dourado',
+            'green': 'verde', 'olive': 'verde oliva', 'oliva': 'verde oliva',
+            'red': 'vermelho', 'blue': 'azul', 'navy': 'marinho',
+            'orange': 'laranja', 'pink': 'rosa',
+            'bege': 'bege', 'nude': 'nude', 'prata': 'prata'
+        };
+
+        // Aliases temáticos curtos (apelidos que “puxam” estilo/cor)
+        var keywordAliases = {
+            'panda': 'preto e branco',
+            'reverse panda': 'reverse panda',
+            'bred': 'preto vermelho',
+            'black cat': 'preto',
+            'military': 'military black',
+            'pure money': 'branco',
+            'just do it': 'just do it',
+            'lv8': 'lv8 utility',
+            'utility': 'lv8 utility',
+            'anthracite': 'chumbo'
+        };
+
+
+        var models = [
+              "jordan",
+              "air jordan",
+              "air jordan 1",
+              "air jordan 1 low",
+              "air jordan 1 trophy room",
+              "air jordan 1 panda",
+              "air jordan 1 verde",
+              "air jordan 1 tricolor",
+              "jordan 4",
+              "jordan 4 retro",
+              "jordan travis scott",
+              "jordan travis scott jumpman jack",
+              "bota air jordan",
+              "bota air jordan tokyo bio hack",
+              "air force",
+              "air force 1",
+              "air force 1 '07 lv8 utility",
+              "air force retro",
+              "air force panda",
+              "air force just did",
+              "bota air force 1",
+              "air max",
+              "air max 270",
+              "air max 270 react",
+              "air max tn",
+              "sb charge",
+              "zoom bondi 6",
+              "vomero 17",
+              "dinamic fit",
+              "nmd",
+              "nmd r1 v2",
+              "oldskool",
+              "oldskool knu",
+              "campus",
+              "samba",
+              "samba xl",
+              "adidas fórum",
+              "adidas sl 72",
+              "v12",
+              "wave creation 2.0",
+              "wave rider",
+              "9060",
+              "asics revelation",
+              "prada milano",
+              "sapatênis lacoste",
+              "produto teste",
+              "kit 3 pares meia algodão dorbe cano baixo anatômica"
+        ];
+
+        // =============================
+        // LISTA DE PRODUTOS
+        // =============================
+        var allProductTitles = [
+            "Air Jordan 1 Low Verde",
+            "Bota Air Jordan 1 Branca e Preta",
+            "Air Jordan 1 Low Tricolor",
+            "Air Max 270 Just Do It Branco e Preto",
+            "Bota Air Jordan 1 Preta Red Branca",
+            "Air Max 270 Just Do It Preto e Rosa",
+            "SB Charge Preto e Branco",
+            "SB Charge Todo Preto",
+            "Air Max 270 Just Do It Branco e Rosa",
+            "Air Max 270 Just do It Preto e Laranja",
+            "Air Max 270 React Branco e Azul",
+            "Air Max 270 Todo Preto",
+            "Air Force 1 '07 lv8 Utility Branco e Preto",
+            "Bota Air Force 1 Toda Preta",
+            "Bota Air Force 1 Toda Branca",
+            "Air Force 1 '07 lv8 Utility Preto e Branco",
+            "Air Force 1 Todo Branco",
+            "Air Force 1 Todo Preto",
+            "Slip-on Superstar Preto",
+            "Air Max 270 Preto e Branco",
+            "Air Max 270 Rosê",
+            "Superstar Branco e Preto",
+            "Superstar Preto e Branco",
+            "Zoom Bondi 6 Preto e Rosa",
+            "Zoom Bondi 6 Preto e Branco",
+            "Sapatênis LAC0STE Branco",
+            "Sapatênis LAC0STE Todo Preto",
+            "Sapatênis LAC0STE Preto e Branco",
+            "Sapatênis LAC0STE Café",
+            "Sapatênis LAC0STE Caramelo",
+            "Air Jordan 1 Low Panda Preto e Branco",
+            "Air Force 1 White Rust Pink",
+            "Jordan 4 Retro Bred Preta e Vermelha",
+            "Jordan 4 Retro Black Cat Preta",
+            "Dinamic Fit Preto e Branco",
+            "Dinamic Fit Grafite Limão",
+            "Dinamic Fit Marinho e Branco",
+            "NMD R1 V2 Cinza e Rosa",
+            "NMD R1 V2 Preto e Preto",
+            "NMD R1 V2 Cinza e Preto",
+            "NMD R1 V2 Branco e Preto",
+            "Jordan 4 Retro Military Black",
+            "Air Force Retro Branco Royal",
+            "Air Force Retro Branco Rosa",
+            "Air Force Retro Branco Nude",
+            "Jordan 4 Retro Pure Money Branca e Branca",
+            "Oldskool Azul e Branco",
+            "Oldskool Couro Branco",
+            "Oldskool Todo Preto",
+            "Oldskool Preto e Branco",
+            "NMD R1 V2 Todo Branco",
+            "Kit 3 Pares Meia Algodão Dorbe Cano Baixo Anatômica",
+            "SB Charge Branco e Cinza",
+            "Asics Revelation Preto e Azul",
+            "Asics Revelation Preto e Rosa",
+            "Asics Revelation Grafite e Rosa",
+            "Asics Revelation Marinho e Rosa",
+            "Asics Revelation Marinho e Laranja",
+            "Asics Revelation Preto e Grafite",
+            "Bota Air Jordan Tokyo Bio Hack",
+            "Dunk Low Travis Scott",
+            "Dunk Low Preto e Branco",
+            "Dunk Low Cinza e Branco",
+            "Dunk Low Preto Verniz",
+            "Dunk Low Nude e Dourado",
+            "Air Force 1 Cinza e Branco",
+            "Dunk Low Chlorophyll",
+            "Wave Creation 2.0 Grafite e Rosa",
+            "Wave Creation 2.0 Branco e Preto",
+            "Wave Creation 2.0 Grafite e Verde Limão",
+            "Wave Creation 2.0 Cinza e Laranja",
+            "Wave Creation 2.0 Marinho e Branco",
+            "Air Force Panda",
+            "Produto Teste",
+            "Oldskool Preto e Branco (numeração especial)",
+            "Oldskool Todo Preto  (numeração especial)",
+            "Oldskool Azul e Branco  (numeração especial)",
+            "Air Force 1 Todo Branco (numeração especial)",
+            "Air Force 1 Todo Preto (numeração especial)",
+            "Wave Rider Branco",
+            "Wave Rider Grafite",
+            "Wave Rider Todo Preto",
+            "Wave Rider Preto e Branco",
+            "Air Force 1 Green Rust",
+            "Air Force 1 Blue Rust",
+            "V12 Branco Dourado",
+            "V12 Branco Nude",
+            "V12 Preto e Branco",
+            "V12 Tricolor",
+            "Jordan Travis Scott Todo Preto",
+            "Jordan Travis Scott Marfim e Marrom",
+            "Jordan Travis Scott Marrom Preto e Bege",
+            "Jordan Travis Scott Azul Branco e Preto",
+            "Jordan Travis Scott Verde Oliva",
+            "Air Force 1 Black Rust",
+            "Jordan 4 Retro Cinza Neve",
+            "Oldskool KNU preto e branco",
+            "Campus Pink",
+            "Campus Off-White",
+            "Campus Preto e Branco",
+            "Campus Cinza e Branco",
+            "Campus Grafite e Preto",
+            "Air Force 1 Anthracite Chumbo",
+            "Dunk Low Reverse Panda",
+            "Air Force Just Did Bege",
+            "Dunk Low Cacao WOW",
+            "Oldskool KNU todo preto",
+            "Campus Verde",
+            "Samba Branco e Preto",
+            "Samba Branco e Verde",
+            "Samba Preto e Branco",
+            "Dunk Low Todo Branco",
+            "Air Max TN Todo Branco",
+            "Air Max TN Todo Preto",
+            "Air Max TN Branco e Preto",
+            "Air Max TN Preto e Branco",
+            "Air Max TN Cinza",
+            "Oldskool KNU Todo Branco",
+            "Air Jordan 1 Low Trophy Room Branco OFF",
+            "Air Jordan 1 Low Trophy Room Rosa",
+            "Air Jordan 1 Low Trophy Room Verde Água",
+            "Air Jordan 1 Low Trophy Room Lilás",
+            "Air Jordan 1 Low Trophy Room Preto e Branco",
+            "Air Jordan 1 Low Trophy Room Tricolor",
+            "SB Charge Preto Crepe (sola marrom)",
+            "Campus Todo Preto",
+            "Adidas Fórum Branco Gelo",
+            "Adidas Fórum Branco Preto",
+            "Adidas Fórum Preto Branco",
+            "Adidas Fórum Todo Branco",
+            "Adidas Fórum Branco Verde Escuro",
+            "Adidas Fórum Branco Nude",
+            "Adidas Fórum Branco Verde Claro",
+            "Adidas Fórum Branco Azul BB",
+            "Vomero 17 Todo Preto",
+            "Vomero 17 Preto Dourado",
+            "Vomero 17 Preto Branco",
+            "Vomero 17 Marinho Branco",
+            "Vomero 17 Preto Rosa",
+            "Vomero 17 Cinza Verde",
+            "Prada Milano Preto Branco",
+            "Prada Milano Todo Branco",
+            "Prada Milano Cinza Off",
+            "Prada Milano Nude Branco",
+            "Samba XL Branco Vermelho",
+            "Samba XL Todo Preto",
+            "Samba XL Preto Branco",
+            "Samba XL Branco Preto",
+            "Jordan Travis Scott Jumpman Jack Branco e Vermelho",
+            "Jordan Travis Scott Jumpman Jack Todo Preto",
+            "Jordan Travis Scott Jumpman Jack Branco e Preto",
+            "Jordan Travis Scott Jumpman Jack Grafite Preto",
+            "Jordan Travis Scott Jumpman Jack Branco Marrom",
+            "Adidas SL 72 NUDE",
+            "Adidas SL 72 OFF WHITE",
+            "Adidas SL 72 BORDÔ",
+            "Adidas SL 72 AZUL BB",
+            "Adidas SL 72 BRANCO PRETO",
+            "Adidas SL 72 PRETO BRANCO",
+            "9060 Todo Preto",
+            "9060 Todo Branco",
+            "9060 Preto Cinza",
+            "9060 Off White Cinza",
+            "9060 Branco Prata",
+            "9060 Branco Preto",
+            "9060 Branco Rosa",
+            "9060 Cinza Azul",
+            "Air Force 1 Todo Branco (Importado)",
+            "Air Force 1 Todo Preto (Importado)",
+            "Air Force 1 Rosê (Importado)"
+        ];
+
+        // =============================
+        // NORMALIZAÇÃO E ALINHAMENTO
+        // =============================
+        function normalize(str) {
+            if (!str) return '';
+            return String(str)
+                .toLowerCase()
+                // acentos
+                .replace(/[áàãâä]/g, 'a').replace(/[éèêë]/g, 'e')
+                .replace(/[íìîï]/g, 'i').replace(/[óòõôö]/g, 'o')
+                .replace(/[úùûü]/g, 'u').replace(/[ç]/g, 'c')
+                // símbolos e repetição de espaços
+                .replace(/[^a-z0-9\s]/g, ' ')
+                .replace(/\s+/g, ' ')
+                // confusões comuns
+                .replace(/0/g, 'o').replace(/1/g, 'i').replace(/5/g, 's')
+                .trim();
+        }
+
+        function applyAlias(str, dict) {
+            var n = ' ' + normalize(str) + ' ';
+            Object.keys(dict).forEach(function (src) {
+                var pat = new RegExp(' ' + normalize(src) + ' ', 'g');
+                n = n.replace(pat, ' ' + normalize(dict[src]) + ' ');
+            });
+            return n.trim();
+        }
+
+        function aliasify(str) {
+            var n = normalize(str);
+            n = applyAlias(n, categoryAliases);
+            n = applyAlias(n, productAliases);
+            n = applyAlias(n, colorAliases);
+            n = applyAlias(n, keywordAliases);
+            return n;
+        }
+
+        // Remove termos muito genéricos para não “poluir” o match
+        var stopwords = new Set([
+            'tenis', 'tenis.', 'tênis', 'sapatenis', 'sapatênis', 'sapato', 'masculino', 'feminino', 'unissex',
+            'original', 'importado', 'premium', 'ultra', 'linha', 'modelo', 'numeração', 'numeracao',
+            'novo', 'lancamento', 'lançamento', 'oferta', 'promo', 'promocao', 'promoção'
+        ]);
+
+        function tokens(str) {
+            return aliasify(str).split(' ').filter(function (t) {
+                return t && t.length >= 2 && !stopwords.has(t);
+            });
+        }
+
+        // =============================
+        // PREPARAÇÃO DOS ÍNDICES FUSE
+        // =============================
+        var productDocs = allProductTitles.map(function (t) {
+            var norm = aliasify(t);
+            return { title: t, norm: norm };
+        });
+
+        var categoryDocs = Object.keys(categories).map(function (name) {
+            return { name: name, norm: aliasify(name), url: categories[name] };
+        });
+
+        var fuseProducts = new Fuse(productDocs, {
+            includeScore: true,
+            keys: ['norm', 'title'],
+            threshold: 0.33,     // mais baixo = mais estrito
+            distance: 80,
+            ignoreLocation: true,
+            minMatchCharLength: 2
+        });
+
+        var fuseCategories = new Fuse(categoryDocs, {
+            includeScore: true,
+            keys: ['norm', 'name'],
+            threshold: 0.30,
+            distance: 30,
+            ignoreLocation: true,
+            minMatchCharLength: 2
+        });
+
+        // =============================
+        // HEURÍSTICAS DE REDIRECT E QUERY
+        // =============================
+        function tryCategoryRedirect(userInput) {
+            var q = aliasify(userInput);
+            // for(var key in categories) {
+            //   if(userInput.toLowerCase().includes(key)) {
+            //     return categories[key];
+            //   }
+            // }
+            var res = fuseCategories.search(q);
+            if (!res.length) return null;
+
+            var top = res[0];
+            // aceitador conservador de categoria
+            if (top.score <= 0.22) return top.item.url;
+
+            // fallback: se o input tem só marca + pouca coisa, aceite um pouco mais frouxo
+            var toks = tokens(userInput);
+            if (toks.length <= 2 && top.score <= 0.26) return top.item.url;
+
+            return null;
+        }
+
+        // constrói um termo de busca curto, priorizando interseção de tokens
+        function buildCompactQuery(input, bestNormTitle) {
+            var inTok = tokens(input);
+            var titleT = tokens(bestNormTitle);
+            var keep = [];
+
+            // 1) tokens que aparecem nos dois
+            inTok.forEach(function (t) {
+                if (titleT.indexOf(t) !== -1 && keep.indexOf(t) === -1) keep.push(t);
+            });
+
+            // 2) garanta presença de marca/linha fortes
+            var strongHints = ['nike', 'adidas', 'asics', 'vans', 'mizuno', 'new', 'balance', 'lacoste', 'vert', 'prada',
+                'air', 'jordan', 'force', 'dunk', 'oldskool', 'superstar', 'samba', 'forum', 'fórum', 'campus',
+                'vomero', 'nmd', 'tn', '9060', 'wave', 'rider', 'creation', 'travis', 'scott'];
+            titleT.forEach(function (t) {
+                if (keep.length < 3 && strongHints.indexOf(t) !== -1 && keep.indexOf(t) === -1) keep.push(t);
+            });
+
+            // 3) acrescente cor/estilo se não tiver
+            var styleHints = ['preto', 'branco', 'off', 'white', 'off', 'chumbo', 'grafite', 'cinza', 'rose', 'rosê', 'lilas',
+                'nude', 'marinho', 'vermelho', 'verde', 'dourado', 'bege', 'prata', 'panda', 'reverse', 'panda'];
+            titleT.forEach(function (t) {
+                if (keep.length < 4 && styleHints.indexOf(t) !== -1 && keep.indexOf(t) === -1) keep.push(t);
+            });
+
+            if (!keep.length) {
+                // pega 2-3 palavras do título normalizado (relevantes)
+                keep = titleT.filter(function (w) { return w.length >= 3; }).slice(0, 3);
+            }
+            return keep.join(' ');
+        }
+
+        function bestProductKeyword(userInput) {
+            var q = aliasify(userInput);
+            var res = fuseProducts.search(q);
+            if (!res.length) return null;
+
+            var top = res[0];
+
+            // Critério de aceitação:
+            // - Até 0.24: muito bom -> aceita
+            // - 0.24–0.29: razoável -> aceita se input for curto (usuário errou feio)
+            // - >0.29: rejeita
+            var accept = false;
+            if (top.score <= 0.24) accept = true;
+            else if (top.score <= 0.29 && tokens(userInput).length <= 3) accept = true;
+
+            if (!accept) return null;
+
+            return buildCompactQuery(userInput, top.item.norm);
+        }
+
+        function getOpenAISuggestion(userInput, titles) {
+            console.log('called ai suggestion-------------')
+            var prompt = 'You are a search assistant. The user entered: ' + userInput + '. Generate the best keyword from the list below that matches the user\'s intent: ' + titles.join(', ') + '. Use only the data from the list. You should generate at least one keyword in any case. Do not return a full title itself; generate a keyword as short and specific as possible. For example, if the user input contains "air force" and "air force" exists in the title list, you should return "air force" exactly. Do not return variations like "air force 1". If the user input is "nike air", return "air" and do not return unrelated keywords like "air max". If the input does not match any keyword in the list, generate a random keyword from the list. Remember, always return at least one keyword with no additional explanation.';
+
+            return fetch("https://api.openai.com/v1/chat/completions", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": "Bearer openai api key"
+                },
+                body: JSON.stringify({
+                    model: "gpt-4",
+                    messages: [{ role: "user", content: prompt }],
+                    temperature: 0.4,
+                    max_tokens: 20
+                })
+            })
+                .then(function (response) {
+                    return response.json();
+                })
+                .then(function (data) {
+                    console.log("AI Suggestion:", data.choices[0].message.content.toLowerCase());
+                    return data.choices[0].message.content.toLowerCase()
+                })
+                .catch(function (error) {
+                    console.error("OpenAI API error:", error);
+                    return null;
+                });
+        }
+
+        function aiForCategory(userInput, cats, titles, model_names) {
+            console.log('called ai for category------------')
+
+            var lowerInput = userInput.toLowerCase();
+            var catList = cats.join(', ');
+            var titleList = titles.join(', ');
+            var modelList = model_names.join(', ');
+
+            console.log(modelList);
+
+            var prompt =
+                "You are a strict keyword extractor. The user input is: \"" + lowerInput + "\". " +
+                "The known categories are: " + catList + ". The known titles are: " + titleList + ". The known models are: "+ modelList +".\n\n" +
+                "Rules:\n" +
+                "1. If the input contains both a category and a color, return the category.\n" +
+                "   Example: \"white [category]\" → return \"[category]\"\n\n" +
+                "2. If the input contains both a category and a size, return the category.\n" +
+                "   Example: \"[category] 42\" → return \"[category]\"\n\n" +
+                "3. If the input contains a category and a model:\n" +
+                "   a. If the model is found in the models, return the model.\n" +
+                "      Example: \"[category] [model]\" and [model] is in models → return [model]\n" +
+                "   b. If the model is NOT in the models, return the category.\n" +
+                "      Example: \"[category] [unknown model]\" and [unknown model] is NOT in models → return [category]\n\n" +
+                "4. If the input contains extra words after a known category and model, ignore the extra words.\n\n" +
+                "5. Always return a non-empty string and only the final result — no explanation, no quotes.\n\n" +
+                "Apply these rules exactly for any category.";
+
+            return fetch("https://api.openai.com/v1/chat/completions", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": "Bearer  openai api key"
+                },
+                body: JSON.stringify({
+                    model: "gpt-4",
+                    messages: [{ role: "user", content: prompt }],
+                    temperature: 0.4,
+                    max_tokens: 20
+                })
+            })
+                .then(function (response) {
+                    return response.json();
+                })
+                .then(function (data) {
+                    console.log("AI Suggestion:", data.choices[0].message.content.toLowerCase());
+                    return data.choices[0].message.content.toLowerCase()
+                })
+                .catch(function (error) {
+                    console.error("OpenAI API error:", error);
+                    return null;
+                });
+        }
+
+        function doesKeywordExistInProducts(keyword) {
+            var lowerKeyword = keyword.toLowerCase();
+            return allProductTitles.some(function (title) {
+                return title.toLowerCase().includes(lowerKeyword);
+            });
+        }
+
+        // =============================
+        // SUBMISSÃO / INTEGRAÇÃO NO FORM
+        // =============================
+        function handleSearch(input, form, originalAction) {
+            var raw = input.value || '';
+            var keyword = raw.trim();
+            if (!keyword) return;
+
+            // 1) redireciona se for claramente categoria
+            var catUrl = tryCategoryRedirect(keyword);
+            if (catUrl) {
+                window.location.href = catUrl;
+                return;
+            }
+
+            // 2) tenta um termo melhor para a busca de produtos
+
+            if (doesKeywordExistInProducts(keyword)) {
+                input.setAttribute('name', 'q');
+                form.setAttribute('action', originalAction || form.action || '/search');
+                input.value = keyword;
+                form.submit();
+                return;
+            } else {
+
+                var containsCategory = category_names.some(function (cat) {
+                    return keyword.toLowerCase().includes(cat.toLowerCase());
+                });
+
+
+                if (containsCategory) {
+                    aiForCategory(keyword, category_names, allProductTitles, models).then(function (suggestion) {
+                        console.log('-------------------------', suggestion);
+                        if (category_names.includes(suggestion)) {
+                            window.location.href = categories[suggestion];
+                            return;
+                        } else {
+                            if (doesKeywordExistInProducts(suggestion)) {
+                                input.setAttribute('name', 'q');
+                                form.setAttribute('action', originalAction || form.action || '/search');
+                                input.value = suggestion;
+                                form.submit();
+                                return;
+                            } else {
+                                var fuzzyimproved = bestProductKeyword(suggestion);
+                                if (doesKeywordExistInProducts(fuzzyimproved || suggestion)) {
+                                    console.log("Exact match found, submitting...");
+                                    input.setAttribute('name', 'q');
+                                    form.setAttribute('action', originalAction || form.action || '/search');
+                                    input.value = fuzzyimproved || suggestion;
+                                    form.submit();
+                                    return;
+                                } else {
+                                    getOpenAISuggestion(suggestion, allProductTitles).then(function (suggestion1) {
+                                        console.log(suggestion1)
+                                        input.value = suggestion1;
+                                        if (suggestion1 == 'air max')
+                                            input.value = 'air';
+                                        input.setAttribute('name', 'q');
+                                        form.setAttribute('action', originalAction || form.action || '/search');
+                                        form.submit();
+                                        return;
+                                    });
+                                }
+                            }
+                        }
+                    });
+                } else {
+                    var improved = bestProductKeyword(keyword);
+                    if (doesKeywordExistInProducts(improved || keyword)) {
+                        console.log("Exact match found, submitting...");
+                        input.setAttribute('name', 'q');
+                        form.setAttribute('action', originalAction || form.action || '/search');
+                        input.value = improved || keyword;
+                        form.submit();
+                        return;
+                    } else {
+                        getOpenAISuggestion(keyword, allProductTitles).then(function (suggestion) {
+                            console.log(suggestion)
+                            if (category_names.includes(suggestion)) {
+                                window.location.href = categories[suggestion];
+                                return;
+                            }
+
+                            input.value = suggestion;
+                            if (suggestion == 'air max')
+                                input.value = 'air';
+                            input.setAttribute('name', 'q');
+                            form.setAttribute('action', originalAction || form.action || '/search');
+                            form.submit();
+                            return;
+                        });
+                    }
+                }
+            }
+        }
+
+        // =============================
+        // BOOTSTRAP
+        // =============================
+        function attachSearchHandler() {
+            console.log('attaching search handler------')
+            var input = document.querySelector(searchInputSelector);
+            if (!input || !input.form) return;
+
+            var form = input.form;
+            var originalAction = form.getAttribute('action') || form.action || '/search';
+            form.removeAttribute('action');
+
+            var spanButton = document.querySelector('span.search-btn');
+            var button = document.createElement('button');
+            button.type = 'button';
+            if(spanButton) {
+                button.className = spanButton.className;
+                button.innerHTML = spanButton.innerHTML;
+                button.style.background = 'transparent';
+                button.style.border = 'none';
+
+                spanButton.parentNode.replaceChild(button, spanButton);
+            }
+            
+
+            // Prevent attaching multiple times
+            if (input._searchHandlerAttached) return;
+            input._searchHandlerAttached = true;
+
+            // Lock to prevent double submit
+            var submitting = false;
+
+            // Form submit block
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                if (submitting) return;
+                submitting = true;
+                handleSearch(input, form, originalAction);
+                setTimeout(function () {
+                    submitting = false;
+                }, 3000); // Re-enable after 3s
+            });
+
+            // Handle Enter key
+            input.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    if (submitting) return;
+                    submitting = true;
+                    handleSearch(input, form, originalAction);
+                    setTimeout(function () {
+                        submitting = false;
+                    }, 3000); // Re-enable after 3s
+                }
+            });
+
+            // Handle button click
+            // var button = form.querySelector(searchButtonSelector);
+            if (button) {
+                button.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    if (submitting) return;
+                    submitting = true;
+                    handleSearch(input, form, originalAction);
+                    setTimeout(function () {
+                        submitting = false;
+                    }, 3000); // Re-enable after 3s
+                });
+            }
+        }
+
+
+
+        function observeSearchInput() {
+            console.log('observing-------------')
+            var attached = false;
+
+            var tryAttach = function () {
+                var input = document.querySelector('input[name="product-name"]');
+                if (input && input.form && !attached) {
+                    attachSearchHandler();
+                    attached = true;
+                }
+            };
+
+            tryAttach(); // First check immediately
+
+            var observer = new MutationObserver(function () {
+                attached = false; // reset to allow reattachment
+                tryAttach();      // try again when DOM changes
+            });
+
+            observer.observe(document.body, {
+                childList: true,
+                subtree: true
+            });
+        }
+
+        // Always call observeSearchInput, no matter when the script runs
+        observeSearchInput();
+
+    })();
+</script>
